@@ -1,9 +1,9 @@
 // Package config reads user-facing settings from the environment and builds the
 // validated runtime dependencies used by the rest of the updater.
 //
-// Optional user-facing settings in this package use canonical explicit values:
-// omitting such a setting must be semantically equivalent to explicitly
-// configuring one particular value for it, which may be the empty string.
+// Each optional user-facing setting must have a value that can be configured
+// explicitly with the same effect as leaving the setting unset. That value
+// may be the empty string.
 package config
 
 import (
