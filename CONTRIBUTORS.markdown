@@ -6,6 +6,7 @@
 - [@mohsenrezaeithe (Mohsen Rezaei)](https://github.com/mohsenrezaeithe) helped improve [README](./README.markdown).
 - [@vaayne (LiuVaayne)](https://github.com/vaayne) helped improve [Dockerfile](./Dockerfile).
 - [@mannkd (Keith Mann)](https://github.com/mannkd) contributed the migration to the nicholas-fedor fork of Shoutrrr.
+- [@kayaal34 (Yahya Kayaal)](https://github.com/kayaal34) fixed typos in code comments.
 
 # Past Contributors
 
