@@ -18,8 +18,7 @@ func (t TTL) String() string {
 	return strconv.Itoa(t.Int())
 }
 
-// Describe converts a TTL into a human-readable, user-friendly description
-// that is suitable for printing.
+// Describe formats the TTL for display, showing the automatic value as "1 (auto)".
 func (t TTL) Describe() string {
 	if t == TTLAuto {
 		return "1 (auto)"

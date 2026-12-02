@@ -1,9 +1,8 @@
 // Package setter implements reconciliation logic for DNS records and WAF lists
 // using [api.Handle].
 //
-// The idea is to reuse existing DNS records as much as possible, and only when
-// that fails, create new DNS records and remove outdated ones. The complexity of
-// this package is due to the error handling of each API call.
+// The setter reuses existing DNS records where possible, creates records as
+// needed, and removes outdated ones.
 package setter
 
 import (

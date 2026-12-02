@@ -24,15 +24,11 @@ var inverseWAFListNameRegex = regexp.MustCompile(`[^a-z0-9_]`)
 // combined empty-scope case is diagnosed later when the scopes are evaluated
 // together.
 //
-// The quota snapshot below was adopted on 2026-03-22. Update that date only
-// when the Cloudflare WAF list availability case in
-// scripts/github-actions/cloudflare-doc-watch/cases.go changes.
-// This intentionally stays a simple comma-separated input surface instead of a
-// more structured format because the watched Cloudflare quota snapshot is still
-// small for most accounts: Free allows 1 custom list, Pro/Business allow 10,
-// and Enterprise allows 1,000. That quota snapshot is watched by the
+// A comma-separated list suffices because most plans allow few custom lists.
+// As of the 2026-03-22 snapshot, Free allows 1, Pro and Business allow 10,
+// and Enterprise allows 1,000. Update the snapshot date only when the
 // Cloudflare WAF list availability case in
-// scripts/github-actions/cloudflare-doc-watch/cases.go.
+// scripts/github-actions/cloudflare-doc-watch/cases.go changes.
 func readWAFListNames(ppfmt pp.PP, key string, field *[]api.WAFList) bool {
 	vals := getenvAsList(key, ",")
 	if len(vals) == 1 && vals[0] == "" {

@@ -1,9 +1,8 @@
-// Package provider implements config-facing provider constructors and the
-// runtime Provider interface.
+// Package provider constructs and configures public IP address detectors and
+// defines the Provider interface they implement.
 //
-// Creation functions accept an envKey parameter (the environment variable
-// name) so that validation messages identify the configuration source.
-// Pure protocol implementations live in provider/protocol.
+// Constructors use the environment variable name (envKey) to identify the
+// source of configuration errors. Protocol implementations live in provider/protocol.
 package provider
 
 import (
@@ -16,19 +15,14 @@ import (
 
 //go:generate go tool mockgen -typed -destination=../mocks/mock_provider.go -package=mocks . Provider
 
-// DetectionResult is the runtime family-state contract exported from the provider layer.
+// DetectionResult holds the raw data for one IP family and reports whether
+// that data is available for this run. Resource-specific targets are derived
+// from the raw entries.
 //
-// This is the in-memory landing of the provider raw-data contract and
-// ownership-model design notes:
-//   - one map entry means the family is managed/in scope for this run
-//   - map absence means the family is out of scope for this run
-//   - Available=false means the family is in scope but its raw data is
-//     unavailable for this run
-//   - Available=true means the family is in scope and its raw data is
-//     known for this run
-//
-// In the lifecycle model, this carrier is detection-phase raw data, not
-// resource-specific derived targets.
+// The results map contains one entry for each family managed in this run.
+// An absent family is out of scope. Available is false when detection data is
+// temporarily unavailable. When Available is true, the data is known, and an
+// empty list of entries represents an explicitly empty result.
 type DetectionResult = protocol.DetectionResult
 
 // NewKnownDetectionResult builds the managed deterministic raw-data state.
