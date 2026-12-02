@@ -1,14 +1,12 @@
 // Package tags provides helpers for Cloudflare DNS record tags.
 //
-// The helpers here implement Cloudflare-shaped tag semantics shared by
-// API-side verification and setter-side reconciliation. The expected snapshot
-// for these semantics was adopted on 2026-03-22; update that date only when
-// the Cloudflare DNS record attributes case in
-// scripts/github-actions/cloudflare-doc-watch/cases.go changes:
-//   - tag names are canonicalized case-insensitively
-//   - tag values remain case-sensitive
-//   - representation-only differences such as order or duplicate canonical forms
-//     do not change semantic equality
+// API verification and setter reconciliation compare tag names
+// case-insensitively and values case-sensitively. Two sets are equal when
+// they contain the same canonical tags, regardless of order or duplicates.
+//
+// These rules reflect the snapshot adopted on 2026-03-22. Update that date
+// only when the Cloudflare DNS record attributes case in
+// scripts/github-actions/cloudflare-doc-watch/cases.go changes.
 package tags
 
 import (
