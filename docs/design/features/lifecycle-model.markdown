@@ -53,6 +53,8 @@ Between update rounds, the process waits for the next trigger from startup polic
 
 This phase covers immediate start, future scheduling, and shutdown requests.
 
+In scheduled mode, the process remembers whether a failure was reported since the last successful update round. If so, the next successful round sends one recovery notification, even if nothing needed to change. Later successful rounds without changes stay silent. Whether the failure notification was actually delivered does not matter, and the state does not survive a restart.
+
 ## Detection
 
 Detection yields per-resource reconciliation intents for the current round. A reconciliation intent expresses what ownership and admissible observation together lead to; the actual action is decided by the reconciliation algorithm.

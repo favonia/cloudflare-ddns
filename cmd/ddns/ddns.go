@@ -183,6 +183,7 @@ func realMain() int {
 	}
 
 	first := true
+	var recovery recoveryTracker
 	for {
 		// The next time to run the updater.
 		// This is called before running the updater so that the timer would not be delayed by the updating.
@@ -197,7 +198,7 @@ func realMain() int {
 
 			msg := updater.UpdateIPs(ctxWithSignals, ppfmt, updateConfig, s)
 			hb.Ping(ctx, ppfmt, msg.HeartbeatMessage)
-			nt.Send(ctx, ppfmt, msg.Notification())
+			nt.Send(ctx, ppfmt, recovery.notification(msg))
 		}
 
 		if ctxWithSignals.Err() != nil {

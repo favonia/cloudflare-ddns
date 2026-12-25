@@ -20,6 +20,7 @@ func TestNotificationDescription(t *testing.T) {
 		"startup failure":    {KindStartupFailure, "a startup failure notification"},
 		"update":             {KindUpdate, "an update notification"},
 		"update failure":     {KindUpdateFailure, "an update failure notification"},
+		"recovery":           {KindRecovery, "a recovery notification"},
 		"scheduling failure": {KindSchedulingFailure, "a scheduling failure notification"},
 		"cleanup":            {KindCleanup, "a cleanup notification"},
 		"cleanup failure":    {KindCleanupFailure, "a cleanup failure notification"},
