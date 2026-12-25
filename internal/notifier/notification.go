@@ -12,6 +12,7 @@ const (
 	KindStartupFailure    Kind = "startup failure"
 	KindUpdate            Kind = "update"
 	KindUpdateFailure     Kind = "update failure"
+	KindRecovery          Kind = "recovery"
 	KindSchedulingFailure Kind = "scheduling failure"
 	KindCleanup           Kind = "cleanup"
 	KindCleanupFailure    Kind = "cleanup failure"
@@ -50,6 +51,8 @@ func (n Notification) description(ppfmt pp.PP) string {
 		return "an update notification"
 	case KindUpdateFailure:
 		return "an update failure notification"
+	case KindRecovery:
+		return "a recovery notification"
 	case KindSchedulingFailure:
 		return "a scheduling failure notification"
 	case KindCleanup:
