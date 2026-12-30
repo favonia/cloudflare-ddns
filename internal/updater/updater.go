@@ -127,6 +127,12 @@ func finalizeDetectedRawData(
 	addresses := deriveDNSAddresses(rawData)
 
 	switch {
+	case rawData.QueryRefused:
+		ppfmt.Noticef(pp.EmojiError, "Cloudflare refused the %s detection query (REFUSED)", ipFamily.Describe())
+		ppfmt.NoticeOncef(pp.MessageCloudflareDOHRefused, pp.EmojiHint,
+			"See %s#cloudflare-doh for more information", pp.ManualURL)
+		return rawData, generateDetectMessage(ipFamily, false)
+
 	case filterAbort:
 		return rawData, generateFilterAbortDetectMessage(ipFamily)
 

@@ -28,6 +28,27 @@ import (
 	"github.com/favonia/cloudflare-ddns/internal/setter"
 )
 
+func TestCloudflareDOHRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, verbosity := range []pp.Verbosity{pp.Verbose, pp.Quiet} {
+		var output strings.Builder
+		printer := pp.New(&output, true, verbosity)
+		conf := new(config.UpdateConfig)
+		refused := provider.NewUnavailableDetectionResult()
+		refused.QueryRefused = true
+		for _, family := range []ipnet.Family{ipnet.IP4, ipnet.IP6, ipnet.IP4} {
+			result, msg := finalizeDetectedRawData(t.Context(), printer, conf, family, refused)
+			require.False(t, result.Available)
+			require.Equal(t, generateDetectMessage(family, false), msg)
+		}
+		require.Equal(t, "😞 Cloudflare refused the IPv4 detection query (REFUSED)\n"+
+			"💡 See "+pp.ManualURL+"#cloudflare-doh for more information\n"+
+			"😞 Cloudflare refused the IPv6 detection query (REFUSED)\n"+
+			"😞 Cloudflare refused the IPv4 detection query (REFUSED)\n", output.String())
+	}
+}
+
 type cloudflareTraceTranscriptCapture struct {
 	transcript     string
 	heartbeat      string

@@ -458,7 +458,31 @@ If none of these applies, please [open an issue on GitHub](https://github.com/fa
 
 ### 🤔 I am getting <code>error code: 1034</code>
 
-There have been reports of intermittent issues with the default provider `cloudflare.trace`. If you see `error code: 1034`, upgrade to version 1.15.1 or later, or switch to another provider such as `cloudflare.doh` or `url:<url>`.
+There have been reports of intermittent issues with the default provider `cloudflare.trace`. If you see `error code: 1034`, upgrade to version 1.15.1 or later, or try `url:<url>`. You can also try [`cloudflare.doh`](#cloudflare-doh) if 1.1.1.1 is available on your network.
+
+<a id="cloudflare-doh"></a>
+
+### 🤔 Cloudflare refused the IPv4 or IPv6 detection query (REFUSED)
+
+**Cloudflare’s public DNS service (1.1.1.1) is unavailable in some regions.** This affects IP detection with `cloudflare.doh`. The default provider, `cloudflare.trace`, uses a separate HTTPS service and does not require 1.1.1.1.
+
+[Cloudflare will withdraw 1.1.1.1 from Belgium on January 9, 2027](https://blog.cloudflare.com/1111-withdrawal-from-belgium/). The restriction applies to IP addresses Cloudflare locates in Belgium, even if the updater runs outside the country.
+
+**Check the region.** `REFUSED` alone doesn’t tell you why Cloudflare declined the query. To see where Cloudflare locates your connection, run the following command from the updater’s network with the same proxy settings. For IPv6, use `-6` in place of `-4` in both examples.
+
+```bash
+curl -4fsS --max-time 10 https://cloudflare-dns.com/cdn-cgi/trace | grep '^loc='
+```
+
+For example, `loc=BE` means Cloudflare located this request in Belgium.
+
+**Test the alternative.** Before changing any settings, you can check which address a `cloudflare.trace` endpoint sees.
+
+```bash
+curl -4fsS --max-time 10 https://api.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)='
+```
+
+If `ip=` shows the address you want to publish and `warp=off`, you can try `IP4_PROVIDER=cloudflare.trace` for IPv4 or `IP6_PROVIDER=cloudflare.trace` for IPv6. The updater rejects responses with `warp=on`.
 
 ### 🤔 I got <code>context deadline exceeded</code> and IP detection failed
 
@@ -630,7 +654,7 @@ The updater does not add timestamps itself because most runtimes already do:
 | Provider Name | Explanation |
 | -- | -- |
 | `cloudflare.trace` | <p>Get the IP address from Cloudflare’s HTTPS trace endpoints. It may contact the following hosts and uses the first validated response:</p><ul><li><a href="https://api.cloudflare.com/cdn-cgi/trace">api.cloudflare.com</a></li><li><a href="https://www.cloudflare.com/cdn-cgi/trace">www.cloudflare.com</a></li><li><a href="https://connectivity.cloudflareclient.com/cdn-cgi/trace">connectivity.cloudflareclient.com</a></li></ul><p>**This is the default provider.**</p> |
-| `cloudflare.doh` | Get the IP address by querying `whoami.cloudflare.` against [Cloudflare via DNS-over-HTTPS](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/). |
+| `cloudflare.doh` | Get the IP address by querying `whoami.cloudflare.` through [Cloudflare’s public DNS resolver (1.1.1.1) over HTTPS](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/). This provider has [regional restrictions](#cloudflare-doh). |
 | `local` | <p>Get the IP address via local network interfaces and routing tables. The updater will use the local address that _would have_ been used for outbound UDP connections to Cloudflare servers. (No data will be transmitted.)</p><p>⚠️ The updater needs access to the host network (such as `network_mode: host` in Docker Compose) for this provider, for otherwise the updater will detect the addresses inside [the default bridge network in Docker](https://docs.docker.com/engine/network/drivers/bridge/) instead of those in the host network.</p> |
 | 🧪 `local.iface:<iface>` (available since version 1.15.0) | <p>🧪 Get IP addresses via the specific local network interface `iface`. Since version 1.16.0, the updater collects all matching global unicast addresses of the selected IP family (IPv4 or IPv6) instead of just the first one, then reconciles DNS records and WAF lists against that full set.</p><p>⚠️ The updater needs access to the host network (such as `network_mode: host` in Docker Compose) for this provider, for otherwise the updater cannot access host network interfaces.</p><p>🤖 The updater ignores the prefix length reported by the interface, because it commonly describes its local subnet, not the range the updater should claim. The updater uses the default prefix lengths from `IP4_DEFAULT_PREFIX_LEN` or `IP6_DEFAULT_PREFIX_LEN` instead.</p> |
 | `url:<url>` | <p>Fetch the IP address from a URL. The provider format is `url:` followed by the URL itself. For example, `IP4_PROVIDER=url:https://api4.ipify.org` fetches the IPv4 address from <https://api4.ipify.org>. Currently, only HTTP(S) is supported.</p><p>The updater connects over IPv4 for `IP4_PROVIDER` and over IPv6 for `IP6_PROVIDER`. The intention is to query a public IP detection server with the correct IP family. If you want to override that, use `IP4_PROVIDER=url.via6:<url>` or `IP6_PROVIDER=url.via4:<url>` instead.</p><p>The response may also use CIDR notation. 🧪 It may contain multiple addresses using the line-based text format described after this table.</p><p>🕰️ Before version 1.15.0, `url:<url>` did not enforce the matching IP family.</p> |

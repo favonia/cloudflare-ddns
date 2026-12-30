@@ -107,48 +107,40 @@ func parseDNSAnswers(ppfmt pp.PP, answers []dnsmessage.Resource, name string, cl
 	return ip, true
 }
 
-func parseDNSResponse(ppfmt pp.PP, r []byte, id uint16, name string, class dnsmessage.Class) (netip.Addr, bool) {
-	var invalidIP netip.Addr
-
+func parseDNSResponse(ppfmt pp.PP, r []byte, id uint16) *dnsmessage.Message {
 	var msg dnsmessage.Message
 	if err := msg.Unpack(r); err != nil {
 		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: %v", err)
-		return invalidIP, false
+		return nil
 	}
 
 	switch {
 	case msg.ID != id:
 		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: mismatched transaction ID")
-		return invalidIP, false
+		return nil
 
 	case !msg.Response:
 		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: QR was not set")
-		return invalidIP, false
+		return nil
 
 	case msg.Truncated:
 		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: TC was set")
-		return invalidIP, false
-
-	case msg.RCode != dnsmessage.RCodeSuccess:
-		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: response code is %v", msg.RCode)
-		return invalidIP, false
+		return nil
 	}
 
-	return parseDNSAnswers(ppfmt, msg.Answers, name, class)
+	return &msg
 }
 
-func getIPFromDNS(
+func queryDNS(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family,
 	url, name string, class dnsmessage.Class,
-) (netip.Addr, bool) {
-	var invalidIP netip.Addr
-
+) *dnsmessage.Message {
 	// message ID for the DNS payloads
 	id := randUint16(ppfmt)
 
 	q, ok := newDNSQuery(ppfmt, id, name, class)
 	if !ok {
-		return invalidIP, false
+		return nil
 	}
 
 	c := httpCore{ //nolint:exhaustruct_v5 // maxReadLength zero uses the default limit.
@@ -164,10 +156,10 @@ func getIPFromDNS(
 
 	body, ok := c.getBody(ctx, ppfmt)
 	if !ok {
-		return invalidIP, false
+		return nil
 	}
 
-	return parseDNSResponse(ppfmt, body, id, name, class)
+	return parseDNSResponse(ppfmt, body, id)
 }
 
 // DNSOverHTTPSParam is the parameter of a DNS-based IP provider.
@@ -208,7 +200,23 @@ func (p DNSOverHTTPS) GetRawData(
 		return NewUnavailableDetectionResult()
 	}
 
-	ip, ok := getIPFromDNS(ctx, ppfmt, ipFamily, param.URL, param.Name, param.Class)
+	msg := queryDNS(ctx, ppfmt, ipFamily, param.URL, param.Name, param.Class)
+	if msg == nil {
+		return NewUnavailableDetectionResult()
+	}
+	switch msg.RCode {
+	case dnsmessage.RCodeSuccess:
+		// Parse the TXT answers below.
+	case dnsmessage.RCodeRefused:
+		result := NewUnavailableDetectionResult()
+		result.QueryRefused = true
+		return result
+	default:
+		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: response code is %v", msg.RCode)
+		return NewUnavailableDetectionResult()
+	}
+
+	ip, ok := parseDNSAnswers(ppfmt, msg.Answers, param.Name, param.Class)
 	if !ok {
 		return NewUnavailableDetectionResult()
 	}

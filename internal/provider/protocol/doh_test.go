@@ -111,6 +111,24 @@ func setupServer(t *testing.T, name string, class dnsmessage.Class,
 	return server
 }
 
+func TestDNSOverHTTPSRefused(t *testing.T) {
+	t.Parallel()
+
+	header := &dnsmessage.Header{Response: true, RCode: dnsmessage.RCodeRefused} //nolint:exhaustruct_v5
+	server := setupServer(t, "test.", dnsmessage.ClassCHAOS, true, header, 0, nil)
+	p := protocol.DNSOverHTTPS{
+		ProviderName: "test",
+		Param: map[ipnet.Family]protocol.DNSOverHTTPSParam{
+			ipnet.IP4: {server.URL, "test.", dnsmessage.ClassCHAOS},
+		},
+		Rejecter: nil,
+	}
+	result := p.GetRawData(t.Context(), mocks.NewMockPP(gomock.NewController(t)), ipnet.IP4, 32)
+	require.True(t, result.QueryRefused)
+	require.False(t, result.Available)
+	require.Empty(t, result.RawEntries)
+}
+
 func TestDNSOverHTTPSGetRawData(t *testing.T) {
 	t.Parallel()
 
@@ -750,6 +768,7 @@ func TestDNSOverHTTPSGetRawData(t *testing.T) {
 				ipnet.IP4: 32,
 				ipnet.IP6: 64,
 			}[tc.ipFamily])
+			require.False(t, rawData.QueryRefused)
 			require.Equal(t, tc.expected.IsValid(), rawData.Available)
 			if tc.expected.IsValid() {
 				require.Equal(t, []ipnet.RawEntry{ipnet.RawEntryFrom(tc.expected, map[ipnet.Family]int{
