@@ -41,10 +41,10 @@ func (p Static) StaticRawData() []ipnet.RawEntry {
 // GetRawData returns the static raw entries as deterministic raw data.
 func (p Static) GetRawData(
 	_ context.Context, ppfmt pp.PP, ipFamily ipnet.Family, _ int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	rawEntries, ok := ipFamily.NormalizeDetectedRawEntries(ppfmt, p.RawEntries)
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
-	return NewKnownDetectionResult(rawEntries)
+	return NewKnownDetectionResult(rawEntries), false
 }

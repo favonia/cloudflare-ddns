@@ -226,7 +226,9 @@ func TestHTTPCoreGetBodyRetainsRetryableHTTPBehavior(t *testing.T) {
 	client.HTTPClient = server.Client()
 	client.RetryWaitMin = 0
 	client.RetryWaitMax = 0
-	_, _ = h.getBodyWithRetryableClient(context.Background(), pp.NewSilent(), client)
+	_, ok, unsupported := h.getBodyWithRetryableClient(context.Background(), pp.NewSilent(), client)
+	require.False(t, ok)
+	require.False(t, unsupported)
 
 	require.Greater(t, requests.Load(), int64(1))
 }
@@ -253,7 +255,7 @@ func TestHTTPCoreGetBodyWithRetryableClientReportsReadFailureAndClosesBody(t *te
 	}
 	var output strings.Builder
 
-	body, ok := h.getBodyWithRetryableClient(
+	body, ok, _ := h.getBodyWithRetryableClient(
 		context.Background(), pp.New(&output, false, pp.Verbose), client,
 	)
 

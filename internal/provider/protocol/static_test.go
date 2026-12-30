@@ -139,7 +139,8 @@ func TestStaticGetRawData(t *testing.T) {
 				ProviderName: "",
 				RawEntries:   tc.savedRawEntries,
 			}
-			rawData := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			rawData, unsupported := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			require.False(t, unsupported)
 			require.Equal(t, tc.ok, rawData.Available)
 			if tc.ok {
 				require.Equal(t, tc.expected, rawData.RawEntries)

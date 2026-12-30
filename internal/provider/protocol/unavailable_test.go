@@ -53,7 +53,8 @@ func TestUnavailableGetRawData(t *testing.T) {
 				"The provider %s simulates a detection failure; no real detection is attempted", "debug.unavailable")
 
 			p := protocol.Unavailable{ProviderName: "debug.unavailable"}
-			rawData := p.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			rawData, unsupported := p.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			require.False(t, unsupported)
 			require.False(t, rawData.Available)
 			require.Empty(t, rawData.RawEntries)
 		})

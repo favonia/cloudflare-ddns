@@ -335,10 +335,11 @@ func TestLocalWithInterfaceGetRawData(t *testing.T) {
 				ProviderName:  "",
 				InterfaceName: tc.interfaceName,
 			}
-			rawData := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
+			rawData, unsupported := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
 				ipnet.IP4: 32,
 				ipnet.IP6: 64,
 			}[tc.ipFamily])
+			require.False(t, unsupported)
 			require.Equal(t, tc.ok, rawData.Available)
 			want := liftedRawEntries(tc.ipFamily, tc.expected)
 			if len(want) == 0 {

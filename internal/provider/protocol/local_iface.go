@@ -112,18 +112,18 @@ func selectAndNormalizeInterfaceIPs(
 // interface.
 func (p LocalWithInterface) GetRawData(
 	_ context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	iface, err := net.InterfaceByName(p.InterfaceName)
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiUserError, "Failed to find an interface named %q: %v", p.InterfaceName, err)
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	addrs, err := iface.Addrs()
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiImpossible, "Failed to list unicast addresses of interface %s: %v", p.InterfaceName, err)
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
-	return selectAndNormalizeInterfaceIPs(ppfmt, p.InterfaceName, ipFamily, defaultPrefixLen, addrs)
+	return selectAndNormalizeInterfaceIPs(ppfmt, p.InterfaceName, ipFamily, defaultPrefixLen, addrs), false
 }

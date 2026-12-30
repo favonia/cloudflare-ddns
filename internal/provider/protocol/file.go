@@ -33,10 +33,10 @@ func (p File) IsExplicitEmpty() bool {
 // for the requested family, and returns deterministic raw data.
 func (p File) GetRawData(
 	_ context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	lines, ok := file.ReadLines(ppfmt, p.Path)
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	entries := make([]ipnet.RawEntry, 0)
@@ -47,7 +47,7 @@ func (p File) GetRawData(
 			ppfmt.Noticef(pp.EmojiUserError,
 				"Failed to parse line %d (%q) in %s as an IP address or an IP address in CIDR notation",
 				lineNum, raw, displayPath)
-			return NewUnavailableDetectionResult()
+			return NewUnavailableDetectionResult(), false
 		}
 
 		// Per-line validation with contextual error messages.
@@ -56,7 +56,7 @@ func (p File) GetRawData(
 			ppfmt.Noticef(pp.EmojiUserError,
 				"Line %d (%q) in %s %s", lineNum, raw, displayPath, problem)
 			ipnet.Emit4in6Hint(ppfmt, is4in6Hint)
-			return NewUnavailableDetectionResult()
+			return NewUnavailableDetectionResult(), false
 		}
 		entries = append(entries, normalized)
 	}
@@ -66,7 +66,7 @@ func (p File) GetRawData(
 	if len(entries) == 0 {
 		ppfmt.Noticef(pp.EmojiUserError,
 			"No IP addresses were found in %s", displayPath)
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	if len(entries) > 1 {
@@ -74,5 +74,5 @@ func (p File) GetRawData(
 			"The file contains multiple addresses; this multi-address support is experimental (available since version 1.16.0)")
 	}
 
-	return NewKnownDetectionResult(entries)
+	return NewKnownDetectionResult(entries), false
 }

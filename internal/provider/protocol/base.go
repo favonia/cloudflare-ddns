@@ -25,19 +25,16 @@ type DetectionResult struct {
 	// An empty list is the explicit-empty intent ("clear").
 	Available  bool
 	RawEntries []ipnet.RawEntry
-	// QueryRefused distinguishes a DNS refusal from other detection failures
-	// so the updater can give specific guidance without suggesting disabling IP.
-	QueryRefused bool
 }
 
 // NewKnownDetectionResult builds the managed deterministic raw-data state.
 func NewKnownDetectionResult(rawEntries []ipnet.RawEntry) DetectionResult {
-	return DetectionResult{Available: true, RawEntries: rawEntries, QueryRefused: false}
+	return DetectionResult{Available: true, RawEntries: rawEntries}
 }
 
 // NewUnavailableDetectionResult builds the managed temporary-unavailability state.
 func NewUnavailableDetectionResult() DetectionResult {
-	return DetectionResult{Available: false, RawEntries: nil, QueryRefused: false}
+	return DetectionResult{Available: false, RawEntries: nil}
 }
 
 // HasUsableRawData reports whether downstream derivation and reconciliation may proceed.

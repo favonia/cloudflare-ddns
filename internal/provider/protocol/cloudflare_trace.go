@@ -322,7 +322,7 @@ func reportCloudflareTraceWinnerWarnings(
 // trace response.
 func (p CloudflareTrace) GetRawData(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	return p.getRawDataWithHTTPClient(ctx, ppfmt, ipFamily, defaultPrefixLen, SharedSplitClient(ipFamily))
 }
 
@@ -332,11 +332,11 @@ func (p CloudflareTrace) GetRawData(
 // enforce the dialing family.
 func (p CloudflareTrace) getRawDataWithHTTPClient(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int, client *http.Client,
-) DetectionResult {
+) (DetectionResult, bool) {
 	endpoints, found := p.URLs[ipFamily]
 	if !found || len(endpoints) == 0 {
 		ppfmt.Noticef(pp.EmojiImpossible, "Unhandled IP family: %s", ipFamily.Describe())
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	coordinatorStart := time.Now()
@@ -365,15 +365,20 @@ func (p CloudflareTrace) getRawDataWithHTTPClient(
 				ipFamily.Describe(), pp.QuoteIfUnsafeInSentence(endpoint),
 			)
 		}
-		return result.rawData
+		return result.rawData, false
 	}
 
 	wantsMapped4Hint := false
+	unsupported := !run.timedOut && len(run.attempts) == len(endpoints)
 	for index, result := range run.attempts {
 		if result.status != traceAttemptFailed {
+			unsupported = false
 			continue
 		}
 
+		if result.failure.kind != traceFailureRequest || !likelyUnsupportedFamily(result.failure.cause, ipFamily) {
+			unsupported = false
+		}
 		emoji := pp.EmojiError
 		if result.failure.kind == traceFailureInvalidEndpoint || result.failure.kind == traceFailureMismatchedH {
 			emoji = pp.EmojiImpossible
@@ -395,5 +400,5 @@ func (p CloudflareTrace) getRawDataWithHTTPClient(
 		)
 	}
 	ipnet.Emit4in6Hint(ppfmt, wantsMapped4Hint)
-	return NewUnavailableDetectionResult()
+	return NewUnavailableDetectionResult(), unsupported
 }

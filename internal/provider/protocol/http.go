@@ -10,24 +10,9 @@ import (
 	"github.com/favonia/cloudflare-ddns/internal/pp"
 )
 
-func getRawEntriesFromHTTP(
-	ctx context.Context, ppfmt pp.PP,
-	transportIPFamily ipnet.Family, url string,
-	ipFamily ipnet.Family, defaultPrefixLen int,
+func parseHTTPEntries(
+	ppfmt pp.PP, url string, body []byte, ipFamily ipnet.Family, defaultPrefixLen int,
 ) ([]ipnet.RawEntry, bool) {
-	c := httpCore{
-		ipFamily:          transportIPFamily,
-		url:               url,
-		method:            http.MethodGet,
-		additionalHeaders: nil,
-		requestBody:       nil,
-		maxReadLength:     0, // use default limit
-	}
-
-	body, ok := c.getBody(ctx, ppfmt)
-	if !ok {
-		return nil, false
-	}
 	displayURL := pp.QuoteIfUnsafeInSentence(url)
 
 	entries := make([]ipnet.RawEntry, 0)
@@ -66,7 +51,7 @@ type HTTP struct {
 	URL                     map[ipnet.Family]string // URL of the page for detection
 	ForcedTransportIPFamily *ipnet.Family
 	// ForcedTransportIPFamily optionally overrides the network family used for
-	// the HTTP connection. When absent, GetIPs uses the requested family itself.
+	// the HTTP connection. When absent, GetRawData uses the requested family itself.
 }
 
 // Name of the detection protocol.
@@ -82,11 +67,11 @@ func (HTTP) IsExplicitEmpty() bool {
 // GetRawData detects the IP address by using the HTTP response directly.
 func (p HTTP) GetRawData(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	url, found := p.URL[ipFamily]
 	if !found {
 		ppfmt.Noticef(pp.EmojiImpossible, "Unhandled IP family: %s", ipFamily.Describe())
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	transportIP := ipFamily
@@ -94,9 +79,22 @@ func (p HTTP) GetRawData(
 		transportIP = *p.ForcedTransportIPFamily
 	}
 
-	rawEntries, ok := getRawEntriesFromHTTP(ctx, ppfmt, transportIP, url, ipFamily, defaultPrefixLen)
+	c := httpCore{
+		ipFamily:          transportIP,
+		url:               url,
+		method:            http.MethodGet,
+		additionalHeaders: nil,
+		requestBody:       nil,
+		maxReadLength:     0, // use default limit
+	}
+
+	body, ok, unsupported := c.getBody(ctx, ppfmt)
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), unsupported && transportIP == ipFamily
+	}
+	rawEntries, ok := parseHTTPEntries(ppfmt, url, body, ipFamily, defaultPrefixLen)
+	if !ok {
+		return NewUnavailableDetectionResult(), false
 	}
 
 	if len(rawEntries) > 1 {
@@ -105,5 +103,5 @@ func (p HTTP) GetRawData(
 				"this multi-address support is experimental (available since version 1.16.0)")
 	}
 
-	return NewKnownDetectionResult(rawEntries)
+	return NewKnownDetectionResult(rawEntries), false
 }

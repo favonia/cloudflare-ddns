@@ -44,11 +44,12 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // GetRawData mocks base method.
-func (m *MockProvider) GetRawData(ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int) provider.DetectionResult {
+func (m *MockProvider) GetRawData(ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int) (provider.DetectionResult, bool) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetRawData", ctx, ppfmt, ipFamily, defaultPrefixLen)
 	ret0, _ := ret[0].(provider.DetectionResult)
-	return ret0
+	ret1, _ := ret[1].(bool)
+	return ret0, ret1
 }
 
 // GetRawData indicates an expected call of GetRawData.
@@ -64,19 +65,19 @@ type MockProviderGetRawDataCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockProviderGetRawDataCall) Return(arg0 provider.DetectionResult) *MockProviderGetRawDataCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockProviderGetRawDataCall) Return(result provider.DetectionResult, likelyUnsupportedFamily bool) *MockProviderGetRawDataCall {
+	c.Call = c.Call.Return(result, likelyUnsupportedFamily)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockProviderGetRawDataCall) Do(f func(context.Context, pp.PP, ipnet.Family, int) provider.DetectionResult) *MockProviderGetRawDataCall {
+func (c *MockProviderGetRawDataCall) Do(f func(context.Context, pp.PP, ipnet.Family, int) (provider.DetectionResult, bool)) *MockProviderGetRawDataCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockProviderGetRawDataCall) DoAndReturn(f func(context.Context, pp.PP, ipnet.Family, int) provider.DetectionResult) *MockProviderGetRawDataCall {
+func (c *MockProviderGetRawDataCall) DoAndReturn(f func(context.Context, pp.PP, ipnet.Family, int) (provider.DetectionResult, bool)) *MockProviderGetRawDataCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

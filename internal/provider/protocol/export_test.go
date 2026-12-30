@@ -34,5 +34,6 @@ func SelectAndNormalizeInterfaceIPs(
 func (p CloudflareTrace) GetRawDataWithHTTPClient(
 	ctx context.Context, ppfmt pp.PP, family ipnet.Family, prefixLen int, client *http.Client,
 ) DetectionResult {
-	return p.getRawDataWithHTTPClient(ctx, ppfmt, family, prefixLen, client)
+	result, _ := p.getRawDataWithHTTPClient(ctx, ppfmt, family, prefixLen, client)
+	return result
 }

@@ -78,8 +78,8 @@ func detectRawData(
 	ctx, cancel := context.WithTimeoutCause(ctx, c.DetectionTimeout, errTimeout)
 	defer cancel()
 
-	rawData := c.Provider[ipFamily].GetRawData(ctx, ppfmt, ipFamily, c.DefaultPrefixLen[ipFamily])
-	return finalizeDetectedRawData(ctx, ppfmt, c, ipFamily, rawData)
+	rawData, likelyUnsupportedFamily := c.Provider[ipFamily].GetRawData(ctx, ppfmt, ipFamily, c.DefaultPrefixLen[ipFamily])
+	return finalizeDetectedRawData(ctx, ppfmt, c, ipFamily, rawData, likelyUnsupportedFamily)
 }
 
 func finalizeDetectedRawData(
@@ -88,6 +88,7 @@ func finalizeDetectedRawData(
 	c *config.UpdateConfig,
 	ipFamily ipnet.Family,
 	rawData provider.DetectionResult,
+	likelyUnsupportedFamily bool,
 ) (provider.DetectionResult, Message) {
 	filter := c.DetectionFilter[ipFamily]
 	filterApplied := false
@@ -127,12 +128,6 @@ func finalizeDetectedRawData(
 	addresses := deriveDNSAddresses(rawData)
 
 	switch {
-	case rawData.QueryRefused:
-		ppfmt.Noticef(pp.EmojiError, "Cloudflare refused the %s detection query (REFUSED)", ipFamily.Describe())
-		ppfmt.NoticeOncef(pp.MessageCloudflareDOHRefused, pp.EmojiHint,
-			"See %s#cloudflare-doh for more information", pp.ManualURL)
-		return rawData, generateDetectMessage(ipFamily, false)
-
 	case filterAbort:
 		return rawData, generateFilterAbortDetectMessage(ipFamily)
 
@@ -177,6 +172,9 @@ func finalizeDetectedRawData(
 			)
 		}
 
+		if !likelyUnsupportedFamily {
+			break
+		}
 		switch ipFamily {
 		case ipnet.IP6:
 			ppfmt.NoticeOncef(getMessageIDForDetection(ipFamily), pp.EmojiHint,

@@ -89,3 +89,21 @@ func CloseIdleConnections() {
 		client.CloseIdleConnections()
 	}
 }
+
+// Only a failed dial to an address of the requested family is evidence.
+// In particular, a lookup failure or a reply from a resolver is insufficient.
+func likelyUnsupportedFamily(err error, family ipnet.Family) bool {
+	var op *net.OpError
+	if !errors.As(err, &op) || op.Op != "dial" ||
+		(!errors.Is(op.Err, syscall.EAFNOSUPPORT) && !errors.Is(op.Err, syscall.ENETUNREACH)) {
+		return false
+	}
+	switch addr := op.Addr.(type) {
+	case *net.TCPAddr:
+		return family.Matches(addr.AddrPort().Addr())
+	case *net.UDPAddr:
+		return family.Matches(addr.AddrPort().Addr())
+	default:
+		return false
+	}
+}

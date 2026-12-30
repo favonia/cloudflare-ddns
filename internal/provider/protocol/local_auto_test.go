@@ -140,10 +140,11 @@ func TestLocalAuteGetRawData(t *testing.T) {
 				ProviderName:  "",
 				RemoteUDPAddr: tc.addr,
 			}
-			rawData := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
+			rawData, unsupported := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
 				ipnet.IP4: 32,
 				ipnet.IP6: 64,
 			}[tc.ipFamily])
+			require.False(t, unsupported)
 			require.Equal(t, tc.ok, rawData.Available)
 			if tc.ok {
 				require.Equal(t, []ipnet.RawEntry{ipnet.RawEntryFrom(tc.expected, map[ipnet.Family]int{

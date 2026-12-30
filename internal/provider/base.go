@@ -44,7 +44,9 @@ type Provider interface {
 	// IsExplicitEmpty reports whether the provider intentionally manages the
 	// requested family to an empty result set when detection succeeds.
 
-	GetRawData(ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int) DetectionResult
+	GetRawData(
+		ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
+	) (result DetectionResult, likelyUnsupportedFamily bool)
 	// GetRawData gets the detection-phase raw data for the requested managed network family.
 	// defaultPrefixLen is the shared product default used by providers that need
 	// to lift bare detected addresses into raw data.
@@ -59,6 +61,11 @@ type Provider interface {
 	// - dynamic providers use Available=false when they cannot produce a usable
 	//   raw-data set for the requested family
 	// - explicit-empty modes use Available=true with an empty list
+	//
+	// likelyUnsupportedFamily is true only when detection failed with evidence
+	// that the local network may lack support for ipFamily. A failure using
+	// a different transport family provides no such evidence. False makes
+	// no claim about connectivity.
 }
 
 // StaticProvider is a Provider whose raw data is fixed at configuration time

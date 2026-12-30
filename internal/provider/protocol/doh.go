@@ -131,37 +131,6 @@ func parseDNSResponse(ppfmt pp.PP, r []byte, id uint16) *dnsmessage.Message {
 	return &msg
 }
 
-func queryDNS(
-	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family,
-	url, name string, class dnsmessage.Class,
-) *dnsmessage.Message {
-	// message ID for the DNS payloads
-	id := randUint16(ppfmt)
-
-	q, ok := newDNSQuery(ppfmt, id, name, class)
-	if !ok {
-		return nil
-	}
-
-	c := httpCore{ //nolint:exhaustruct_v5 // maxReadLength zero uses the default limit.
-		ipFamily: ipFamily,
-		url:      url,
-		method:   http.MethodPost,
-		additionalHeaders: map[string]string{
-			"Content-Type": "application/dns-message",
-			"Accept":       "application/dns-message",
-		},
-		requestBody: bytes.NewReader(q),
-	}
-
-	body, ok := c.getBody(ctx, ppfmt)
-	if !ok {
-		return nil
-	}
-
-	return parseDNSResponse(ppfmt, body, id)
-}
-
 // DNSOverHTTPSParam is the parameter of a DNS-based IP provider.
 type DNSOverHTTPSParam = struct {
 	URL   string           // the DoH server
@@ -177,7 +146,9 @@ type DNSOverHTTPS struct {
 	// response. If it rejects the IP, the result is treated as unavailable.
 	// This allows provider-specific validation (e.g., rejecting Cloudflare
 	// egress IPs) without breaking the generic protocol type.
-	Rejecter ipnet.RawIPRejecter
+	Rejecter       ipnet.RawIPRejecter
+	ResolverName   string // Display name of the resolver, defaulting to "DNS resolver".
+	RefusalHelpURL string // Optional troubleshooting link for REFUSED responses.
 }
 
 // Name of the detection protocol.
@@ -193,44 +164,82 @@ func (DNSOverHTTPS) IsExplicitEmpty() bool {
 // GetRawData detects the IP address by DNS over HTTPS.
 func (p DNSOverHTTPS) GetRawData(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	param, found := p.Param[ipFamily]
 	if !found {
 		ppfmt.Noticef(pp.EmojiImpossible, "Unhandled IP family: %s", ipFamily.Describe())
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
-	msg := queryDNS(ctx, ppfmt, ipFamily, param.URL, param.Name, param.Class)
+	msg, unsupported := p.queryDNS(ctx, ppfmt, ipFamily, param)
 	if msg == nil {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), unsupported
 	}
-	switch msg.RCode {
-	case dnsmessage.RCodeSuccess:
-		// Parse the TXT answers below.
-	case dnsmessage.RCodeRefused:
-		result := NewUnavailableDetectionResult()
-		result.QueryRefused = true
-		return result
-	default:
-		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: response code is %v", msg.RCode)
-		return NewUnavailableDetectionResult()
-	}
-
 	ip, ok := parseDNSAnswers(ppfmt, msg.Answers, param.Name, param.Class)
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	if p.Rejecter != nil {
 		if accepted, reason := p.Rejecter.RejectRawIP(ip); !accepted {
 			ppfmt.Noticef(pp.EmojiError, "%s", reason)
-			return NewUnavailableDetectionResult()
+			return NewUnavailableDetectionResult(), false
 		}
 	}
 
 	rawEntries, ok := NormalizeDetectedRawIPs(ppfmt, ipFamily, defaultPrefixLen, []netip.Addr{ip})
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
-	return NewKnownDetectionResult(rawEntries)
+	return NewKnownDetectionResult(rawEntries), false
+}
+
+func (p DNSOverHTTPS) queryDNS(
+	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family,
+	param DNSOverHTTPSParam,
+) (msg *dnsmessage.Message, unsupported bool) {
+	// message ID for the DNS payloads
+	id := randUint16(ppfmt)
+
+	q, ok := newDNSQuery(ppfmt, id, param.Name, param.Class)
+	if !ok {
+		return nil, false
+	}
+
+	c := httpCore{ //nolint:exhaustruct_v5 // maxReadLength zero uses the default limit.
+		ipFamily: ipFamily,
+		url:      param.URL,
+		method:   http.MethodPost,
+		additionalHeaders: map[string]string{
+			"Content-Type": "application/dns-message",
+			"Accept":       "application/dns-message",
+		},
+		requestBody: bytes.NewReader(q),
+	}
+
+	body, ok, unsupported := c.getBody(ctx, ppfmt)
+	if !ok {
+		return nil, unsupported
+	}
+	msg = parseDNSResponse(ppfmt, body, id)
+	if msg == nil {
+		return nil, false
+	}
+	switch msg.RCode {
+	case dnsmessage.RCodeSuccess:
+		return msg, false
+	case dnsmessage.RCodeRefused:
+		resolver := p.ResolverName
+		if resolver == "" {
+			resolver = "DNS resolver"
+		}
+		ppfmt.Noticef(pp.EmojiError, "%s refused the %s detection query (REFUSED)", resolver, ipFamily.Describe())
+		if p.RefusalHelpURL != "" {
+			ppfmt.NoticeOncef(pp.MessageDOHRefused, pp.EmojiHint, "See %s for more information", p.RefusalHelpURL)
+		}
+		return nil, false
+	default:
+		ppfmt.Noticef(pp.EmojiImpossible, "Invalid DNS response: response code is %v", msg.RCode)
+		return nil, false
+	}
 }

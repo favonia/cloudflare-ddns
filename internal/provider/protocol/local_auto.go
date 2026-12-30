@@ -54,7 +54,7 @@ func extractUDPAddr(ppfmt pp.PP, addr net.Addr) (netip.Addr, bool) {
 // (No actual UDP packets will be sent out.)
 func (p LocalAuto) GetRawData(
 	ctx context.Context, ppfmt pp.PP, ipFamily ipnet.Family, defaultPrefixLen int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	return p.getRawDataWithDialContext(
 		ctx,
 		ppfmt,
@@ -73,22 +73,22 @@ func (p LocalAuto) getRawDataWithDialContext(
 	ipFamily ipnet.Family,
 	defaultPrefixLen int,
 	dialContext udpDialContext,
-) DetectionResult {
+) (DetectionResult, bool) {
 	conn, err := dialContext(ctx, ipFamily.UDPNetwork(), p.RemoteUDPAddr)
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiError, "Failed to detect a local %s address: %v", ipFamily.Describe(), err)
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), likelyUnsupportedFamily(err, ipFamily)
 	}
 	defer conn.Close()
 
 	ip, ok := extractUDPAddr(ppfmt, conn.LocalAddr())
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
 
 	rawEntries, ok := NormalizeDetectedRawIPs(ppfmt, ipFamily, defaultPrefixLen, []netip.Addr{ip})
 	if !ok {
-		return NewUnavailableDetectionResult()
+		return NewUnavailableDetectionResult(), false
 	}
-	return NewKnownDetectionResult(rawEntries)
+	return NewKnownDetectionResult(rawEntries), false
 }
