@@ -464,11 +464,11 @@ There have been reports of intermittent issues with the default provider `cloudf
 
 ### 🤔 Cloudflare refused the IPv4 or IPv6 detection query (REFUSED)
 
-**Cloudflare’s public DNS service (1.1.1.1) is unavailable in some regions.** This affects IP detection with `cloudflare.doh`. The default provider, `cloudflare.trace`, uses a separate HTTPS service and does not require 1.1.1.1.
+**Cloudflare’s public DNS service (1.1.1.1) is unavailable in some regions.** This affects IP detection with `cloudflare.doh`.
 
 [Cloudflare will withdraw 1.1.1.1 from Belgium on January 9, 2027](https://blog.cloudflare.com/1111-withdrawal-from-belgium/). The restriction applies to IP addresses Cloudflare locates in Belgium, even if the updater runs outside the country.
 
-**Check the region.** `REFUSED` alone doesn’t tell you why Cloudflare declined the query. To see where Cloudflare locates your connection, run the following command from the updater’s network with the same proxy settings. For IPv6, use `-6` in place of `-4` in both examples.
+**Check the region.** `REFUSED` alone doesn’t tell you why Cloudflare declined the query. To see where Cloudflare locates your connection, run the following command from the updater’s network with the same proxy settings. For IPv6, use `-6` in place of `-4`.
 
 ```bash
 curl -4fsS --max-time 10 https://cloudflare-dns.com/cdn-cgi/trace | grep '^loc='
@@ -476,13 +476,7 @@ curl -4fsS --max-time 10 https://cloudflare-dns.com/cdn-cgi/trace | grep '^loc='
 
 For example, `loc=BE` means Cloudflare located this request in Belgium.
 
-**Test the alternative.** Before changing any settings, you can check which address a `cloudflare.trace` endpoint sees.
-
-```bash
-curl -4fsS --max-time 10 https://api.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)='
-```
-
-If `ip=` shows the address you want to publish and `warp=off`, you can try `IP4_PROVIDER=cloudflare.trace` for IPv4 or `IP6_PROVIDER=cloudflare.trace` for IPv6. The updater rejects responses with `warp=on`.
+The default provider, `cloudflare.trace`, is unaffected by this restriction. You can switch to it by setting `IP4_PROVIDER=cloudflare.trace` or `IP6_PROVIDER=cloudflare.trace`.
 
 ### 🤔 I got <code>context deadline exceeded</code> and IP detection failed
 
