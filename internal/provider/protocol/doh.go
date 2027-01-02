@@ -233,7 +233,8 @@ func (p DNSOverHTTPS) queryDNS(
 		if resolver == "" {
 			resolver = "DNS resolver"
 		}
-		ppfmt.Noticef(pp.EmojiError, "%s refused the %s detection query (REFUSED)", resolver, ipFamily.Describe())
+		ppfmt.Noticef(pp.EmojiError, "%s refused the %s detection query (DNS response code: REFUSED)",
+			resolver, ipFamily.Describe())
 		if p.RefusalHelpURL != "" {
 			ppfmt.NoticeOncef(pp.MessageDOHRefused, pp.EmojiHint, "See %s for more information", p.RefusalHelpURL)
 		}

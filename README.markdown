@@ -462,7 +462,7 @@ There have been reports of intermittent issues with the default provider `cloudf
 
 <a id="cloudflare-doh"></a>
 
-### 🤔 Cloudflare refused the IPv4 or IPv6 detection query (REFUSED)
+### 🤔 Cloudflare refused the IPv4 or IPv6 detection query (DNS response code: REFUSED)
 
 **Cloudflare’s public DNS service (1.1.1.1) is unavailable in some regions.** This affects IP detection with `cloudflare.doh`.
 

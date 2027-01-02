@@ -80,12 +80,12 @@ func TestCloudflareDOHRefused(t *testing.T) {
 			require.Equal(t, provider.NewUnavailableDetectionResult(), result)
 			require.Equal(t, generateDetectMessage(family, false), msg)
 		}
-		require.Equal(t, "😞 Cloudflare refused the IPv4 detection query (REFUSED)\n"+
+		require.Equal(t, "😞 Cloudflare refused the IPv4 detection query (DNS response code: REFUSED)\n"+
 			"💡 See "+pp.ManualURL+"#cloudflare-doh for more information\n"+
 			"😞 No valid IPv4 addresses were detected\n"+
-			"😞 Cloudflare refused the IPv6 detection query (REFUSED)\n"+
+			"😞 Cloudflare refused the IPv6 detection query (DNS response code: REFUSED)\n"+
 			"😞 No valid IPv6 addresses were detected\n"+
-			"😞 Cloudflare refused the IPv4 detection query (REFUSED)\n"+
+			"😞 Cloudflare refused the IPv4 detection query (DNS response code: REFUSED)\n"+
 			"😞 No valid IPv4 addresses were detected\n", output.String())
 
 		// A refusal must not suppress a later, independently justified family hint.

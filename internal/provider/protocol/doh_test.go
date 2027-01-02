@@ -125,7 +125,8 @@ func TestDNSOverHTTPSRefused(t *testing.T) {
 		ResolverName: "", RefusalHelpURL: "",
 	}
 	printer := mocks.NewMockPP(gomock.NewController(t))
-	printer.EXPECT().Noticef(pp.EmojiError, "%s refused the %s detection query (REFUSED)", "DNS resolver", "IPv4")
+	printer.EXPECT().Noticef(pp.EmojiError, "%s refused the %s detection query (DNS response code: REFUSED)",
+		"DNS resolver", "IPv4")
 	result, unsupported := p.GetRawData(t.Context(), printer, ipnet.IP4, 32)
 	require.Equal(t, protocol.NewUnavailableDetectionResult(), result)
 	require.False(t, unsupported)
