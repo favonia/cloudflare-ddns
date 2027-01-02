@@ -69,7 +69,7 @@ func TestLocalAutoGetRawDataWithDialContextSuccess(t *testing.T) {
 	}
 	expected := netip.MustParseAddr("10.0.0.8")
 
-	rawData := provider.getRawDataWithDialContext(
+	rawData, _ := provider.getRawDataWithDialContext(
 		context.Background(),
 		mockPP,
 		ipnet.IP4,
@@ -97,7 +97,7 @@ func TestLocalAutoGetRawDataWithDialContextInvalidLocalAddr(t *testing.T) {
 		RemoteUDPAddr: "198.51.100.10:53",
 	}
 
-	rawData := provider.getRawDataWithDialContext(
+	rawData, _ := provider.getRawDataWithDialContext(
 		context.Background(),
 		mockPP,
 		ipnet.IP4,
@@ -124,7 +124,7 @@ func TestLocalAutoGetRawDataWithDialContextDialFailure(t *testing.T) {
 		RemoteUDPAddr: "198.51.100.10:53",
 	}
 
-	rawData := provider.getRawDataWithDialContext(
+	rawData, _ := provider.getRawDataWithDialContext(
 		context.Background(),
 		mockPP,
 		ipnet.IP6,

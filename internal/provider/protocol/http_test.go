@@ -182,10 +182,11 @@ func TestHTTPGetRawData(t *testing.T) {
 				tc.prepareMockPP(mockPP)
 			}
 
-			rawData := provider.GetRawData(ctx, mockPP, tc.ipFamily, map[ipnet.Family]int{
+			rawData, unsupported := provider.GetRawData(ctx, mockPP, tc.ipFamily, map[ipnet.Family]int{
 				ipnet.IP4: 32,
 				ipnet.IP6: 64,
 			}[tc.ipFamily])
+			require.False(t, unsupported)
 			require.Equal(t, tc.expected.IsValid(), rawData.Available)
 			if tc.expected.IsValid() {
 				require.Equal(t, []ipnet.RawEntry{ipnet.RawEntryFrom(tc.expected, map[ipnet.Family]int{
@@ -225,7 +226,8 @@ func TestHTTPGetRawDataMultipleAddresses(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	rawData := provider.GetRawData(ctx, mockPP, ipnet.IP4, 32)
+	rawData, unsupported := provider.GetRawData(ctx, mockPP, ipnet.IP4, 32)
+	require.False(t, unsupported)
 	require.True(t, rawData.Available)
 	require.Equal(t, []ipnet.RawEntry{mustRawEntry("1.1.1.1/32"), mustRawEntry("2.2.2.2/32")}, rawData.RawEntries)
 }

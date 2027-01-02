@@ -26,7 +26,7 @@ type httpCore struct {
 	maxReadLength     int64 // 0 means use defaultMaxReadLength
 }
 
-func (h httpCore) getBody(ctx context.Context, ppfmt pp.PP) ([]byte, bool) {
+func (h httpCore) getBody(ctx context.Context, ppfmt pp.PP) (body []byte, ok, unsupported bool) {
 	return h.getBodyWithRetryableClient(ctx, ppfmt, SharedRetryableSplitClient(h.ipFamily))
 }
 
@@ -34,12 +34,12 @@ func (h httpCore) getBodyWithRetryableClient(
 	ctx context.Context,
 	ppfmt pp.PP,
 	client *retryablehttp.Client,
-) ([]byte, bool) {
+) (body []byte, ok, unsupported bool) {
 	displayURL := pp.QuoteIfUnsafeInSentence(h.url)
 	req, err := retryablehttp.NewRequestWithContext(ctx, h.method, h.url, h.requestBody)
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiImpossible, "Failed to prepare HTTP(S) request to %s: %v", displayURL, err)
-		return nil, false
+		return nil, false, false
 	}
 
 	for header, value := range h.additionalHeaders {
@@ -49,17 +49,17 @@ func (h httpCore) getBodyWithRetryableClient(
 	resp, err := client.Do(req)
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiError, "Failed to send HTTP(S) request to %s: %v", displayURL, err)
-		return nil, false
+		return nil, false, likelyUnsupportedFamily(err, h.ipFamily)
 	}
 	defer resp.Body.Close()
 
-	body, err := h.readBody(resp.Body)
+	body, err = h.readBody(resp.Body)
 	if err != nil {
 		ppfmt.Noticef(pp.EmojiError, "Failed to read HTTP(S) response from %s: %v", displayURL, err)
-		return nil, false
+		return nil, false, false
 	}
 
-	return body, true
+	return body, true, false
 }
 
 // getBodyWithoutRetry currently serves only attemptCloudflareTrace, whose

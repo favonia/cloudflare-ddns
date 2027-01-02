@@ -27,9 +27,9 @@ func (p Unavailable) IsExplicitEmpty() bool {
 // GetRawData always reports unavailable raw data for the requested family.
 func (p Unavailable) GetRawData(
 	_ context.Context, ppfmt pp.PP, _ ipnet.Family, _ int,
-) DetectionResult {
+) (DetectionResult, bool) {
 	ppfmt.Infof(pp.EmojiError,
 		"The provider %s simulates a detection failure; no real detection is attempted",
 		p.ProviderName)
-	return NewUnavailableDetectionResult()
+	return NewUnavailableDetectionResult(), false
 }

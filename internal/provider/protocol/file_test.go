@@ -201,7 +201,8 @@ func TestFileGetRawData(t *testing.T) {
 			}
 
 			p := protocol.File{ProviderName: "file:/ips.txt", Path: "/ips.txt"}
-			result := p.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			result, unsupported := p.GetRawData(context.Background(), mockPP, tc.ipFamily, testDefaultPrefixLen(tc.ipFamily))
+			require.False(t, unsupported)
 			require.Equal(t, tc.ok, result.Available)
 			if tc.ok {
 				require.Equal(t, tc.expected, result.RawEntries)
@@ -221,7 +222,8 @@ func TestFileGetRawDataMissingFile(t *testing.T) {
 	mockPP.EXPECT().Noticef(pp.EmojiUserError, "Failed to read %s: %v", "/missing.txt", gomock.Any())
 
 	p := protocol.File{ProviderName: "file:/missing.txt", Path: "/missing.txt"}
-	result := p.GetRawData(context.Background(), mockPP, ipnet.IP4, 32)
+	result, unsupported := p.GetRawData(context.Background(), mockPP, ipnet.IP4, 32)
+	require.False(t, unsupported)
 	require.False(t, result.Available)
 	require.Empty(t, result.RawEntries)
 }

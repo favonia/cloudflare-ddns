@@ -3,6 +3,8 @@ package updater
 import (
 	"context"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/favonia/cloudflare-ddns/internal/api"
 	"github.com/favonia/cloudflare-ddns/internal/config"
@@ -27,6 +30,72 @@ import (
 	"github.com/favonia/cloudflare-ddns/internal/provider/protocol"
 	"github.com/favonia/cloudflare-ddns/internal/setter"
 )
+
+func TestCloudflareDOHRefused(t *testing.T) {
+	t.Parallel()
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, err := io.ReadAll(req.Body)
+		var msg dnsmessage.Message
+		if err != nil || msg.Unpack(body) != nil {
+			t.Error("invalid DNS query")
+			return
+		}
+		msg.Response = true
+		msg.RCode = dnsmessage.RCodeRefused
+		reply, err := msg.Pack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(reply)
+	})
+	// Substitute only the endpoint so the real provider handles the refusal.
+	doh, ok := provider.NewCloudflareDOH().(protocol.DNSOverHTTPS)
+	require.True(t, ok)
+	conf := &config.UpdateConfig{ //nolint:exhaustruct_v5 // Only detection runs here.
+		Provider:         map[ipnet.Family]provider.Provider{ipnet.IP4: doh, ipnet.IP6: doh},
+		DetectionTimeout: time.Minute,
+	}
+	for family, address := range map[ipnet.Family]string{ipnet.IP4: "127.0.0.1:0", ipnet.IP6: "[::1]:0"} {
+		var lc net.ListenConfig
+		listener, err := lc.Listen(t.Context(), "tcp", address)
+		require.NoError(t, err)
+		server := &httptest.Server{ //nolint:exhaustruct_v5 // Family-specific listener.
+			Listener: listener,
+			Config:   &http.Server{Handler: handler, ReadHeaderTimeout: time.Minute}, //nolint:exhaustruct_v5
+		}
+		server.Start()
+		t.Cleanup(server.Close)
+		param := doh.Param[family]
+		param.URL = server.URL
+		doh.Param[family] = param
+	}
+	for _, verbosity := range []pp.Verbosity{pp.Verbose, pp.Quiet} {
+		var output strings.Builder
+		printer := pp.New(&output, true, verbosity)
+		for _, family := range []ipnet.Family{ipnet.IP4, ipnet.IP6, ipnet.IP4} {
+			result, msg := detectRawData(t.Context(), printer, conf, family)
+			require.Equal(t, provider.NewUnavailableDetectionResult(), result)
+			require.Equal(t, generateDetectMessage(family, false), msg)
+		}
+		require.Equal(t, "😞 Cloudflare refused the IPv4 detection query (DNS response code: REFUSED)\n"+
+			"💡 See "+pp.ManualURL+"#cloudflare-doh for more information\n"+
+			"😞 No valid IPv4 addresses were detected\n"+
+			"😞 Cloudflare refused the IPv6 detection query (DNS response code: REFUSED)\n"+
+			"😞 No valid IPv6 addresses were detected\n"+
+			"😞 Cloudflare refused the IPv4 detection query (DNS response code: REFUSED)\n"+
+			"😞 No valid IPv4 addresses were detected\n", output.String())
+
+		// A refusal must not suppress a later, independently justified family hint.
+		output.Reset()
+		for range 2 {
+			finalizeDetectedRawData(t.Context(), printer, conf, ipnet.IP4, provider.NewUnavailableDetectionResult(), true)
+		}
+		require.Equal(t, 1, strings.Count(output.String(), "IP4_PROVIDER=none"))
+	}
+}
 
 type cloudflareTraceTranscriptCapture struct {
 	transcript     string
@@ -114,19 +183,20 @@ func captureCloudflareTraceDetectionTranscript(
 	if fixture.timeout {
 		providerCtx, cancelProvider := context.WithCancelCause(context.Background())
 		defer cancelProvider(context.Canceled)
-		rawDataChannel := make(chan provider.DetectionResult, 1)
 		go func() {
-			rawDataChannel <- conf.Provider[ipnet.IP4].GetRawData(
-				providerCtx, ppfmt, ipnet.IP4, conf.DefaultPrefixLen[ipnet.IP4],
-			)
+			select {
+			case <-requestObserved:
+				cancelProvider(context.DeadlineExceeded)
+			case <-providerCtx.Done():
+			}
 		}()
-		<-requestObserved
-		cancelProvider(context.DeadlineExceeded)
-		rawData := <-rawDataChannel
+		rawData, unsupported := conf.Provider[ipnet.IP4].GetRawData(
+			providerCtx, ppfmt, ipnet.IP4, conf.DefaultPrefixLen[ipnet.IP4],
+		)
 
 		renderCtx, cancelRender := context.WithCancelCause(context.Background())
 		cancelRender(errTimeout)
-		_, msg = finalizeDetectedRawData(renderCtx, ppfmt, conf, ipnet.IP4, rawData)
+		_, msg = finalizeDetectedRawData(renderCtx, ppfmt, conf, ipnet.IP4, rawData, unsupported)
 	} else {
 		_, msg = detectRawData(context.Background(), ppfmt, conf, ipnet.IP4)
 	}
@@ -214,8 +284,7 @@ func TestCloudflareTraceDetectionTranscript(t *testing.T) {
 					"Cloudflare trace IPv4 detection via %s failed: the response does not contain an \"ip\" field\n"+
 						"Cloudflare trace IPv4 detection via %s failed: the \"h\" field \"wrong.example\" does not match the expected host \"%s\"; please report this at https://github.com/favonia/cloudflare-ddns/issues/new/choose\n"+
 						"Cloudflare trace IPv4 detection via %s failed: the detected IP address 2001:db8::1 is not a valid IPv4 address\n"+
-						"No valid IPv4 addresses were detected\n"+
-						"If your network does not support IPv4, you can stop managing it with IP4_PROVIDER=none\n",
+						"No valid IPv4 addresses were detected\n",
 					capture.endpoints[0], capture.endpoints[1], host, capture.endpoints[2],
 				)
 
@@ -229,7 +298,7 @@ func TestCloudflareTraceDetectionTranscript(t *testing.T) {
 				t.Helper()
 				var wantTranscript string
 
-				// Mutation caught: repeating worker deadlines or placing family guidance before timeout remediation.
+				// Mutation caught: repeating worker deadlines or mistaking timeout for a lack of IPv4 support.
 				require.Equal(t, "Failed to detect any IPv4 addresses", capture.heartbeat)
 				require.Equal(t, "Failed to detect any IPv4 addresses.", capture.notifier)
 				require.Equal(t, int32(1), capture.requestCounts[0])
@@ -238,8 +307,7 @@ func TestCloudflareTraceDetectionTranscript(t *testing.T) {
 				require.False(t, capture.winnerWarnings)
 				wantTranscript = "Cloudflare trace IPv4 detection timed out before any endpoint returned a valid response\n" +
 					"No valid IPv4 addresses were detected\n" +
-					"If your network is experiencing high latency, consider increasing DETECTION_TIMEOUT=100ms\n" +
-					"If your network does not support IPv4, you can stop managing it with IP4_PROVIDER=none\n"
+					"If your network is experiencing high latency, consider increasing DETECTION_TIMEOUT=100ms\n"
 				return wantTranscript
 			},
 		},

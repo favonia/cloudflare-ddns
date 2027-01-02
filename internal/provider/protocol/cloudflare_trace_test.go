@@ -473,7 +473,8 @@ func TestCloudflareTraceGetRawDataReportsMappedIPv6HintOnceAfterEndpointFailures
 		URLs:         map[ipnet.Family][]string{ipnet.IP6: endpoints},
 	}
 	var output strings.Builder
-	result := provider.GetRawData(context.Background(), pp.New(&output, false, pp.Verbose), ipnet.IP6, 128)
+	result, unsupported := provider.GetRawData(context.Background(), pp.New(&output, false, pp.Verbose), ipnet.IP6, 128)
+	require.False(t, unsupported)
 	transcript := output.String()
 	hint := "An IPv4-mapped IPv6 address is an IPv4 address in disguise."
 
@@ -792,7 +793,8 @@ func TestCloudflareTraceGetRawData(t *testing.T) {
 			defer cancel()
 
 			prefixLen := testDefaultPrefixLen(tc.ipFamily)
-			rawData := provider.GetRawData(ctx, mockPP, tc.ipFamily, prefixLen)
+			rawData, unsupported := provider.GetRawData(ctx, mockPP, tc.ipFamily, prefixLen)
+			require.False(t, unsupported)
 			require.Equal(t, tc.available, rawData.Available)
 			if tc.expected.IsValid() {
 				require.Equal(t, []ipnet.RawEntry{ipnet.RawEntryFrom(tc.expected, prefixLen)}, rawData.RawEntries)

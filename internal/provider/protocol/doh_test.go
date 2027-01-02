@@ -111,6 +111,27 @@ func setupServer(t *testing.T, name string, class dnsmessage.Class,
 	return server
 }
 
+func TestDNSOverHTTPSRefused(t *testing.T) {
+	t.Parallel()
+
+	header := &dnsmessage.Header{Response: true, RCode: dnsmessage.RCodeRefused} //nolint:exhaustruct_v5
+	server := setupServer(t, "test.", dnsmessage.ClassCHAOS, true, header, 0, nil)
+	p := protocol.DNSOverHTTPS{
+		ProviderName: "test",
+		Param: map[ipnet.Family]protocol.DNSOverHTTPSParam{
+			ipnet.IP4: {server.URL, "test.", dnsmessage.ClassCHAOS},
+		},
+		Rejecter:     nil,
+		ResolverName: "", RefusalHelpURL: "",
+	}
+	printer := mocks.NewMockPP(gomock.NewController(t))
+	printer.EXPECT().Noticef(pp.EmojiError, "%s refused the %s detection query (DNS response code: REFUSED)",
+		"DNS resolver", "IPv4")
+	result, unsupported := p.GetRawData(t.Context(), printer, ipnet.IP4, 32)
+	require.Equal(t, protocol.NewUnavailableDetectionResult(), result)
+	require.False(t, unsupported)
+}
+
 func TestDNSOverHTTPSGetRawData(t *testing.T) {
 	t.Parallel()
 
@@ -739,17 +760,19 @@ func TestDNSOverHTTPSGetRawData(t *testing.T) {
 				Param: map[ipnet.Family]protocol.DNSOverHTTPSParam{
 					tc.urlKey: {server.URL, tc.name, tc.class},
 				},
-				Rejecter: tc.rejecter,
+				Rejecter:     tc.rejecter,
+				ResolverName: "", RefusalHelpURL: "",
 			}
 
 			mockPP := mocks.NewMockPP(mockCtrl)
 			if tc.prepareMockPP != nil {
 				tc.prepareMockPP(mockPP)
 			}
-			rawData := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
+			rawData, unsupported := provider.GetRawData(context.Background(), mockPP, tc.ipFamily, map[ipnet.Family]int{
 				ipnet.IP4: 32,
 				ipnet.IP6: 64,
 			}[tc.ipFamily])
+			require.False(t, unsupported)
 			require.Equal(t, tc.expected.IsValid(), rawData.Available)
 			if tc.expected.IsValid() {
 				require.Equal(t, []ipnet.RawEntry{ipnet.RawEntryFrom(tc.expected, map[ipnet.Family]int{

@@ -4,6 +4,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/favonia/cloudflare-ddns/internal/ipnet"
+	"github.com/favonia/cloudflare-ddns/internal/pp"
 	"github.com/favonia/cloudflare-ddns/internal/provider/protocol"
 )
 
@@ -22,6 +23,8 @@ func NewCloudflareDOH() Provider {
 				"whoami.cloudflare.", dnsmessage.ClassCHAOS,
 			},
 		},
-		Rejecter: ipnet.CloudflareIPRejecter{},
+		Rejecter:       ipnet.CloudflareIPRejecter{},
+		ResolverName:   "Cloudflare",
+		RefusalHelpURL: pp.ManualURL + "#cloudflare-doh",
 	}
 }

@@ -23,6 +23,10 @@ const (
 )
 
 // PP is the abstraction of a pretty printer.
+//
+// A function that receives a PP reports failures it detects where they occur.
+// Callers may report consequences or guidance specific to their own operation
+// without repeating the diagnostic.
 type PP interface {
 	// IsShowing checks whether a message of a certain level will be printed.
 	IsShowing(v Verbosity) bool
